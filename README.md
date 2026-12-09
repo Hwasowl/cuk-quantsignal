@@ -18,7 +18,7 @@ Node.js 서버가 요청을 대신 보내고 결과를 브라우저에 넘깁니
 |---|---|
 | 프론트엔드 | HTML, JavaScript, TradingView Lightweight Charts |
 | 백엔드 | Node.js (외부 패키지 없음) |
-| 외부 API | Yahoo Finance, 한국거래소 KIND, Google Gemini |
+| 외부 API | Yahoo Finance, 한국거래소 KIND, Cloudflare Workers AI (없으면 Google Gemini) |
 | 배포 | Render |
 
 ### 서버 API
@@ -108,13 +108,13 @@ Yahoo Finance가 응답하지 않으면 화면은 시뮬레이션 데이터를 �
 
 ### AI 비서
 
-브라우저가 계산한 지표와 매매 전략을 글로 정리해 Google Gemini에 보냅니다. AI는 그 데이터를 설명하고, 추천은 위 규칙이 정합니다.
+브라우저가 계산한 지표와 매매 전략을 글로 정리해 AI에 보냅니다. 서버에 Cloudflare 토큰과 계정 ID가 있으면 Cloudflare Workers AI(Llama 3.3 70B)를, 없으면 Google Gemini를 씁니다. AI는 그 데이터를 설명하고, 추천은 위 규칙이 정합니다.
 시스템 지시문으로 "주어진 데이터만 근거로 답하고 뉴스나 실적은 추측하지 말 것"을 걸어 두었습니다.
 
 답을 빨리 보여주려고 두 가지를 적용했습니다.
 
-- 서버가 Gemini의 스트리밍 API를 써서 만들어진 글자부터 화면에 보냅니다.
-- 답하기 전 생각(thinking) 단계를 최소로 낮췄습니다.
+- 서버가 스트리밍 API를 써서 만들어진 글자부터 화면에 보냅니다.
+- Gemini는 답하기 전 생각(thinking) 단계를 최소로 낮췄습니다.
 
 공개 서버에서 한 사람이 무료 사용량을 다 쓰지 못하게, 서버가 IP마다 1분에 5번, 하루 50번까지 질문을 받습니다.
 
@@ -134,7 +134,7 @@ Yahoo Finance가 응답하지 않으면 화면은 시뮬레이션 데이터를 �
 | CANDLE | Yahoo Finance | 서버 메모리 (5분 캐시) |
 | SIGNAL, RECOMMENDATION | 브라우저 계산 | 저장 안 함 (화면을 열 때마다 계산) |
 | WATCHLIST | 사용자 | 브라우저 localStorage |
-| CHAT_MESSAGE | 사용자, Gemini | 브라우저 메모리 (새로고침하면 사라짐) |
+| CHAT_MESSAGE | 사용자, AI | 브라우저 메모리 (새로고침하면 사라짐) |
 
 <br>
 

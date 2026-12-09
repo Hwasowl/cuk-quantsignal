@@ -11,7 +11,11 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
-      - key: GEMINI_API_KEY    # 배포 화면에서 값을 직접 입력 (저장소에는 저장되지 않음)
+      - key: CF_API_TOKEN      # Cloudflare Workers AI 토큰, 배포 화면에서 직접 입력 (저장소에는 저장되지 않음)
+        sync: false
+      - key: CF_ACCOUNT_ID     # Cloudflare 계정 ID
+        sync: false
+      - key: GEMINI_API_KEY    # Cloudflare 값이 없을 때 쓰는 Gemini 키
         sync: false
       - key: AI_RATE_PER_MIN   # IP당 분당 AI 질문 수
         value: "5"

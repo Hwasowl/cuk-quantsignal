@@ -3,7 +3,7 @@
 //   GET /api/chart?symbol=005930.KS  → Yahoo Finance 일봉 2년치를 OHLCV(JSON)로 가공
 //   GET /api/search?q=삼성            → KRX 상장법인 목록(한글명·코드) + Yahoo 검색(해외 종목) 통합 검색
 //   GET /api/config                   → AI 비서 활성 여부
-//   POST /api/ai                      → Google Gemini API 로 AI 비서 답변 생성 (GEMINI_API_KEY 필요)
+//   POST /api/ai                      → Cloudflare Workers AI 또는 Google Gemini 로 AI 비서 답변 생성 (키는 환경변수로만)
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -19,6 +19,11 @@ try {
 const PORT = process.env.PORT || 3000;
 const GEMINI_KEY = process.env.GEMINI_API_KEY || '';
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
+// Cloudflare 토큰과 계정 ID가 둘 다 있으면 Cloudflare Workers AI 를 쓰고, 아니면 Gemini
+const CF_TOKEN = process.env.CF_API_TOKEN || '';
+const CF_ACCOUNT = process.env.CF_ACCOUNT_ID || '';
+const CF_MODEL = process.env.CF_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+const AI = CF_TOKEN && CF_ACCOUNT ? { provider: 'Cloudflare', model: CF_MODEL } : GEMINI_KEY ? { provider: 'Gemini', model: GEMINI_MODEL } : null;
 const UA = { 'User-Agent': 'Mozilla/5.0' };
 const TTL = 5 * 60 * 1000;
 const chartCache = new Map(); // symbol -> { at, body }; 같은 종목 5분 내 재요청은 외부 API 호출 생략
@@ -143,17 +148,62 @@ function readJson(req, limit = 32 * 1024) {
 
 // 답변을 만들어지는 대로 onText 로 흘려보낸다 (스트리밍). 첫 글자가 바로 보여 체감 대기가 짧다.
 async function askAI({ context, messages }, onText) {
-  if (!GEMINI_KEY) throw httpError(503, 'AI 비서 비활성: 서버에 GEMINI_API_KEY 가 설정되지 않았습니다');
+  if (!AI) throw httpError(503, 'AI 비서 비활성: 서버에 AI 키가 설정되지 않았습니다');
   if (typeof context !== 'string' || context.length > 10000 || !Array.isArray(messages) || !messages.length || messages.length > 20)
     throw httpError(400, '잘못된 요청 형식');
-  const contents = messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: String(m.text ?? '').slice(0, 2000) }] }));
-  if (contents[0].role !== 'user') throw httpError(400, '첫 메시지는 사용자 메시지여야 합니다');
+  const msgs = messages.map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', text: String(m.text ?? '').slice(0, 2000) }));
+  if (msgs[0].role !== 'user') throw httpError(400, '첫 메시지는 사용자 메시지여야 합니다');
+  const system = `${AI_SYSTEM}\n\n## 분석 데이터\n${context}`;
+  return AI.provider === 'Cloudflare' ? askCloudflare(system, msgs, onText) : askGemini(system, msgs, onText);
+}
+
+// SSE 응답에서 "data: ..." 줄을 하나씩 넘겨준다
+async function readSSE(res, onData) {
+  const reader = res.body.getReader(), dec = new TextDecoder();
+  let buf = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+      if (line.startsWith('data:')) onData(line.slice(5).trim());
+    }
+  }
+}
+
+async function askCloudflare(system, msgs, onText) {
+  const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(CF_ACCOUNT)}/ai/run/${CF_MODEL}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${CF_TOKEN}` },
+    body: JSON.stringify({ messages: [{ role: 'system', content: system }, ...msgs.map(m => ({ role: m.role, content: m.text }))],
+      stream: true, max_tokens: 1024, temperature: 0.4 }),
+  });
+  if (res.status === 429) throw httpError(429, '무료 사용량 한도를 초과했습니다. 잠시 후 다시 시도하세요.');
+  if (!res.ok) {
+    const j = await res.json().catch(() => ({}));
+    throw httpError(502, `Cloudflare AI 오류 (${res.status}): ${j.errors?.[0]?.message || '알 수 없음'}`);
+  }
+  let got = false;
+  await readSSE(res, d => {
+    if (d === '[DONE]') return;
+    let j; try { j = JSON.parse(d); } catch { return; }
+    // 모델에 따라 { response } 또는 OpenAI 형식 { choices[0].delta.content } 로 온다
+    const t = j.response ?? j.choices?.[0]?.delta?.content;
+    if (t) { got = true; onText(t); }
+  });
+  if (!got) throw httpError(502, 'AI 응답이 비어 있습니다');
+}
+
+async function askGemini(system, msgs, onText) {
+  const contents = msgs.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.text }] }));
 
   const call = thinking => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:streamGenerateContent?alt=sse`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
     body: JSON.stringify({
-      systemInstruction: { parts: [{ text: `${AI_SYSTEM}\n\n## 분석 데이터\n${context}` }] },
+      systemInstruction: { parts: [{ text: system }] },
       contents,
       // 느림의 주원인은 답하기 전 '생각(thinking)' 단계. 데이터 요약 수준의 답이라 최소로 줄인다.
       generationConfig: { temperature: 0.4, maxOutputTokens: 1024, ...(thinking && { thinkingConfig: { thinkingLevel: 'minimal' } }) },
@@ -168,22 +218,12 @@ async function askAI({ context, messages }, onText) {
     throw httpError(502, `Gemini API 오류 (${res.status}): ${j.error?.message || '알 수 없음'}`);
   }
 
-  // SSE: "data: {json}" 줄마다 답변 조각이 온다
-  const reader = res.body.getReader(), dec = new TextDecoder();
-  let buf = '', got = false, last = {};
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    let i;
-    while ((i = buf.indexOf('\n')) >= 0) {
-      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
-      if (!line.startsWith('data:')) continue;
-      try { last = JSON.parse(line.slice(5)); } catch { continue; }
-      const t = last.candidates?.[0]?.content?.parts?.filter(p => !p.thought).map(p => p.text || '').join('');
-      if (t) { got = true; onText(t); }
-    }
-  }
+  let got = false, last = {};
+  await readSSE(res, d => {
+    try { last = JSON.parse(d); } catch { return; }
+    const t = last.candidates?.[0]?.content?.parts?.filter(p => !p.thought).map(p => p.text || '').join('');
+    if (t) { got = true; onText(t); }
+  });
   if (!got) throw httpError(502, `AI 응답이 비어 있습니다 (${last.candidates?.[0]?.finishReason || last.promptFeedback?.blockReason || 'unknown'})`);
 }
 
@@ -205,11 +245,11 @@ http.createServer(async (req, res) => {
       if (!q || q.length > 30) return send(res, 400, { error: '검색어는 1~30자' });
       return send(res, 200, await search(q));
     }
-    if (u.pathname === '/api/config') return send(res, 200, { ai: !!GEMINI_KEY, model: GEMINI_KEY ? GEMINI_MODEL : null });
+    if (u.pathname === '/api/config') return send(res, 200, { ai: !!AI, provider: AI?.provider ?? null, model: AI?.model ?? null });
     if (u.pathname === '/api/ai') {
       if (req.method !== 'POST') return send(res, 405, { error: 'POST 만 허용' });
       const body = await readJson(req);
-      if (GEMINI_KEY) checkAiRate(req); // 키가 없으면 어차피 503 이므로 횟수를 차감하지 않음
+      if (AI) checkAiRate(req); // 키가 없으면 어차피 503 이므로 횟수를 차감하지 않음
       let started = false;
       try {
         await askAI(body, t => {
@@ -232,5 +272,5 @@ http.createServer(async (req, res) => {
   res.writeHead(404); res.end('Not found');
 }).listen(PORT, () => {
   console.log(`http://localhost:${PORT}`);
-  console.log(GEMINI_KEY ? `AI 비서: 활성 (${GEMINI_MODEL})` : 'AI 비서: 비활성 (.env 에 GEMINI_API_KEY 를 설정하면 활성화)');
+  console.log(AI ? `AI 비서: 활성 (${AI.provider}, ${AI.model})` : 'AI 비서: 비활성 (.env 에 CF_API_TOKEN + CF_ACCOUNT_ID 또는 GEMINI_API_KEY 를 설정하면 활성화)');
   loadKrx().catch(e => console.warn('KRX 목록 로드 실패:', e.message)); });

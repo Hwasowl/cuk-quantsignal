@@ -418,10 +418,10 @@ code { background: var(--color-paper-2); padding: var(--space-3xs) var(--space-2
     <button type="button" class="x" id="aiClose" aria-label="닫기">×</button>
   </div>
   <div class="setup" id="aiSetup" hidden>
-    <b>AI 비서가 꺼져 있습니다.</b> 무료 Google Gemini API 키로 켤 수 있습니다.
+    <b>AI 비서가 꺼져 있습니다.</b> 무료 키 하나로 켤 수 있습니다.
     <ol>
-      <li><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>에서 무료 API 키 발급 (카드 등록 불필요)</li>
-      <li>프로젝트 폴더에 <code>.env</code> 파일을 만들고 <code>GEMINI_API_KEY=발급받은키</code> 입력</li>
+      <li>Cloudflare Workers AI 토큰과 계정 ID, 또는 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>의 Gemini 키를 발급</li>
+      <li>프로젝트 폴더의 <code>.env</code>에 <code>CF_API_TOKEN</code>과 <code>CF_ACCOUNT_ID</code>, 또는 <code>GEMINI_API_KEY</code> 입력</li>
       <li>서버 재시작 (<code>npm start</code>)</li>
     </ol>
     AI 비서가 꺼져 있어도 추천과 차트는 동작합니다.
@@ -866,11 +866,11 @@ $('layers').addEventListener('click', e => {
   if (D) drawChart();
 });
 
-// ---------- AI 비서 (서버 /api/ai → Google Gemini) ----------
+// ---------- AI 비서 (서버 /api/ai → Cloudflare Workers AI 또는 Google Gemini) ----------
 let AI = { ai: false }, chat = [], busy = false;
 fetch('/api/config').then(r => r.json()).then(j => { AI = j; updateAiSub(); }).catch(() => {});
 function updateAiSub() {
-  $('aiSub').textContent = (AI.ai ? `Google ${AI.model}` : '비활성') + ', ' + (view === 'ana' && D ? `${D.name} 분석 중` : '오늘의 추천 브리핑');
+  $('aiSub').textContent = (AI.ai ? `${AI.provider}, ${AI.model.split('/').pop()}` : '비활성') + ', ' + (view === 'ana' && D ? `${D.name} 분석 중` : '오늘의 추천 브리핑');
   $('aiSetup').hidden = AI.ai;
   const sg = view === 'ana' && D ? ['지금 매수해도 될까?', '손절가는 어디로 잡을까?', '이 종목의 리스크는?', '지표들이 엇갈리는 이유는?']
     : ['오늘 가장 주목할 종목은?', '국내 종목만 추천해줘', '매도 신호가 많은 이유는?'];
@@ -897,12 +897,12 @@ function addMsg(role, html, cls = '') {
 }
 async function ask(text) {
   text = text.trim(); if (!text || busy) return;
-  if (!AI.ai) { addMsg('user', esc(text)); addMsg('assistant', 'AI 비서가 비활성 상태입니다. 위 안내에 따라 <code>GEMINI_API_KEY</code>를 설정해 주세요.', 'err'); return; }
+  if (!AI.ai) { addMsg('user', esc(text)); addMsg('assistant', 'AI 비서가 비활성 상태입니다. 위 안내에 따라 AI 키를 설정해 주세요.', 'err'); return; }
   busy = true; $('aiSend').disabled = true; $('aiInput').value = '';
   chat.push({ role: 'user', text }); addMsg('user', esc(text));
   const wait = addMsg('assistant', '<div class="pending" role="status"><span class="ps"></span><span class="pt num">0초</span><div class="pend-bar"><i></i></div></div>');
   // 첫 글자가 오기 전까지 지금 무슨 단계인지와 경과 시간을 보여준다
-  const t0 = Date.now(), steps = [[0, '질문과 지표 데이터를 보내는 중'], [1.5, 'Gemini가 답변을 쓰는 중'], [10, '무료 서버라 첫 응답이 늦을 수 있습니다']];
+  const t0 = Date.now(), steps = [[0, '질문과 지표 데이터를 보내는 중'], [1.5, `${AI.provider || 'AI'}가 답변을 쓰는 중`], [10, '무료 서버라 첫 응답이 늦을 수 있습니다']];
   const tick = () => { const ps = wait.querySelector('.ps'); if (!ps) return; const sec = (Date.now() - t0) / 1000;
     ps.textContent = steps.filter(x => sec >= x[0]).at(-1)[1]; wait.querySelector('.pt').textContent = Math.floor(sec) + '초'; };
   tick(); const timer = setInterval(tick, 250);
@@ -920,7 +920,7 @@ async function ask(text) {
     }
     if (!txt.trim()) throw new Error('빈 응답');
     chat.push({ role: 'assistant', text: txt });
-    wait.innerHTML = md(txt) + `<span class="meta">${esc(AI.model)}, 화면의 지표 데이터를 근거로 생성</span>`;
+    wait.innerHTML = md(txt) + `<span class="meta">${esc(AI.provider)} ${esc(AI.model.split('/').pop())}, 화면의 지표 데이터를 근거로 생성</span>`;
   } catch (e) {
     chat.pop(); wait.classList.add('err'); wait.textContent = 'AI 응답 실패: ' + e.message;
   }
