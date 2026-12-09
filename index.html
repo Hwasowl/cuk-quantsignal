@@ -257,8 +257,11 @@ code { background: var(--color-paper-2); padding: var(--space-3xs) var(--space-2
 .msg h4 { margin: var(--space-xs) 0 var(--space-2xs); font-size: var(--text-sm); } .msg h4:first-child { margin-top: 0; }
 .msg ul { margin: var(--space-2xs) 0; padding-left: var(--space-md); }
 .msg .meta { display: block; margin-top: var(--space-xs); font-size: var(--text-xs); color: var(--color-muted); }
-.typing::after { content: '분석 중'; animation: dots 1.2s steps(4) infinite; }
-@keyframes dots { 0% { content: '분석 중'; } 25% { content: '분석 중.'; } 50% { content: '분석 중..'; } 75% { content: '분석 중...'; } }
+.pending { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-xs) var(--space-sm); min-width: 240px; color: var(--color-ink-2); }
+.pending .pt { color: var(--color-muted); font-size: var(--text-xs); }
+.pend-bar { grid-column: 1 / -1; height: 2px; background: var(--color-rule); overflow: hidden; }
+.pend-bar i { display: block; width: 40%; height: 100%; background: var(--color-accent-2); animation: pend 1.4s var(--ease-out) infinite; }
+@keyframes pend { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 .sugg { display: flex; flex-wrap: wrap; gap: var(--space-xs); padding: 0 var(--space-md) var(--space-sm); }
 .sugg button { min-height: 32px; padding: 0 var(--space-sm); border: 0; border-radius: var(--radius-input); background: var(--color-paper-2); color: var(--color-ink-2); font-size: var(--text-xs); transition: background-color var(--dur-micro) var(--ease-out); }
 .sugg button:hover { background: var(--color-paper-3); }
@@ -897,7 +900,12 @@ async function ask(text) {
   if (!AI.ai) { addMsg('user', esc(text)); addMsg('assistant', 'AI 비서가 비활성 상태입니다. 위 안내에 따라 <code>GEMINI_API_KEY</code>를 설정해 주세요.', 'err'); return; }
   busy = true; $('aiSend').disabled = true; $('aiInput').value = '';
   chat.push({ role: 'user', text }); addMsg('user', esc(text));
-  const wait = addMsg('assistant', '<span class="typing"></span>');
+  const wait = addMsg('assistant', '<div class="pending" role="status"><span class="ps"></span><span class="pt num">0초</span><div class="pend-bar"><i></i></div></div>');
+  // 첫 글자가 오기 전까지 지금 무슨 단계인지와 경과 시간을 보여준다
+  const t0 = Date.now(), steps = [[0, '질문과 지표 데이터를 보내는 중'], [1.5, 'Gemini가 답변을 쓰는 중'], [10, '무료 서버라 첫 응답이 늦을 수 있습니다']];
+  const tick = () => { const ps = wait.querySelector('.ps'); if (!ps) return; const sec = (Date.now() - t0) / 1000;
+    ps.textContent = steps.filter(x => sec >= x[0]).at(-1)[1]; wait.querySelector('.pt').textContent = Math.floor(sec) + '초'; };
+  tick(); const timer = setInterval(tick, 250);
   try {
     const res = await fetch('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ context: buildContext(), messages: chat.slice(-12) }) });
     if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(j.error || `HTTP ${res.status}`); }
@@ -906,7 +914,7 @@ async function ask(text) {
     let txt = '';
     for (;;) {
       const { done, value } = await reader.read(); if (done) break;
-      txt += dec.decode(value, { stream: true });
+      txt += dec.decode(value, { stream: true }); clearInterval(timer);
       const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
       wait.innerHTML = md(txt); if (stick) box.scrollTop = box.scrollHeight;
     }
@@ -916,6 +924,7 @@ async function ask(text) {
   } catch (e) {
     chat.pop(); wait.classList.add('err'); wait.textContent = 'AI 응답 실패: ' + e.message;
   }
+  clearInterval(timer);
   busy = false; $('aiSend').disabled = false; $('msgs').scrollTop = $('msgs').scrollHeight;
 }
 
