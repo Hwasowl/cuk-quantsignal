@@ -35,6 +35,8 @@
   --color-up: oklch(54% 0.19 25); --color-down: oklch(50% 0.14 258); --color-flat: var(--color-muted);
   --color-up-wash: oklch(54% 0.19 25 / 0.1); --color-down-wash: oklch(50% 0.14 258 / 0.1); --color-flat-wash: oklch(47% 0.013 45 / 0.1);
   --color-scrim: oklch(97% 0.006 55 / 0.7);
+  /* AI 표시용 무지개 (사용자 요청: 브리핑 버튼을 눈에 띄게) */
+  --ai-1: oklch(64% 0.19 255); --ai-2: oklch(60% 0.22 300); --ai-3: oklch(68% 0.2 350); --ai-4: oklch(78% 0.15 65);
   --shade: 32% 0.03 50; --lit: 100% 0.005 80;
   --font-display: "General Sans", Pretendard, ui-sans-serif, system-ui, sans-serif;
   --font-body: Pretendard, "General Sans", ui-sans-serif, system-ui, sans-serif;
@@ -121,6 +123,18 @@ button { cursor: pointer; }
 .chips button:active { transform: translateY(1px); }
 .ai-cta { display: flex; align-items: center; gap: var(--space-md); }
 .ai-cta span { color: var(--color-muted); }
+/* 무지개 테두리가 버튼 둘레를 돈다: 테두리 영역에만 회전하는 원뿔 그라디언트를 깐다 */
+@property --spin { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.btn--ai { min-height: 40px; padding: 0 var(--space-md) 0 var(--space-sm); border: 2px solid transparent; color: var(--color-board-type);
+  background: linear-gradient(var(--color-board), var(--color-board)) padding-box,
+    conic-gradient(from var(--spin), var(--ai-1), var(--ai-2), var(--ai-3), var(--ai-4), var(--ai-1)) border-box;
+  box-shadow: 0 4px 18px -4px color-mix(in oklab, var(--ai-2) 55%, transparent), 0 2px 10px -4px color-mix(in oklab, var(--ai-1) 50%, transparent);
+  animation: ai-spin 3s linear infinite; }
+.btn--ai:hover { box-shadow: 0 6px 24px -4px color-mix(in oklab, var(--ai-3) 60%, transparent), 0 2px 12px -4px color-mix(in oklab, var(--ai-1) 60%, transparent); }
+.btn--ai svg { flex: none; animation: ai-twinkle 2.4s var(--ease-out) infinite; }
+.btn--ai:hover svg { animation-duration: 0.8s; }
+@keyframes ai-spin { to { --spin: 360deg; } }
+@keyframes ai-twinkle { 0%, 70%, 100% { transform: scale(1) rotate(0deg); } 80% { transform: scale(1.25) rotate(20deg); } }
 .top2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-lg); margin-bottom: var(--space-lg); }
 .top2 h2.up, .top2 h2.down { color: var(--color-ink); }
 .toplist { list-style: none; margin: 0; padding: 0 var(--space-xs) var(--space-xs); }
@@ -316,7 +330,7 @@ code { background: var(--color-paper-2); padding: var(--space-3xs) var(--space-2
       <div class="chips" id="mktFilter" role="group" aria-label="시장">
         <button type="button" data-f="all" aria-pressed="true">전체</button><button type="button" data-f="kr" aria-pressed="false">국내</button><button type="button" data-f="us" aria-pressed="false">미국</button>
       </div>
-      <div class="ai-cta"><span>AI가 오늘 주목할 종목을 요약합니다</span><button type="button" class="btn btn--ink" id="briefBtn">AI 시장 브리핑</button></div>
+      <div class="ai-cta"><span>AI가 오늘 주목할 종목을 요약합니다</span><button type="button" class="btn btn--ai" id="briefBtn"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="aiGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color: var(--ai-1)"/><stop offset="0.4" style="stop-color: var(--ai-2)"/><stop offset="0.7" style="stop-color: var(--ai-3)"/><stop offset="1" style="stop-color: var(--ai-4)"/></linearGradient></defs><path fill="url(#aiGrad)" d="M10 2c.5 4.6 2.9 7 7.5 7.5-4.6.5-7 2.9-7.5 7.5-.5-4.6-2.9-7-7.5-7.5C7.1 9 9.5 6.6 10 2z"/><path fill="url(#aiGrad)" d="M18.5 13c.3 2.4 1.6 3.7 4 4-2.4.3-3.7 1.6-4 4-.3-2.4-1.6-3.7-4-4 2.4-.3 3.7-1.6 4-4z"/></svg>AI 시장 브리핑</button></div>
     </div>
     <div class="top2">
       <div class="card"><div class="ph"><h2>매수 추천 TOP 5</h2><span>점수 높은 순</span></div><ol class="toplist" id="topBuy"></ol></div>
