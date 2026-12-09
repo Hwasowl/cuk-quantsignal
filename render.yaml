@@ -1,0 +1,19 @@
+# Render Blueprint: Render 대시보드 → New → Blueprint → 이 저장소 선택 시 자동 설정
+services:
+  - type: web
+    name: cuk-quantsignal
+    runtime: node
+    plan: free
+    region: singapore          # 한국과 가까운 지역
+    buildCommand: npm install  # 외부 의존성은 없지만 Render 빌드 단계용
+    startCommand: npm start
+    healthCheckPath: /api/config
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: GEMINI_API_KEY    # 배포 화면에서 값을 직접 입력 (저장소에는 저장되지 않음)
+        sync: false
+      - key: AI_RATE_PER_MIN   # IP당 분당 AI 질문 수
+        value: "5"
+      - key: AI_RATE_PER_DAY   # IP당 하루 AI 질문 수
+        value: "50"
