@@ -100,12 +100,19 @@ async function getChart(symbol) {
 
 // ---------- AI 비서 (Google Gemini) ----------
 const AI_SYSTEM = `너는 기술적 분석 매매 신호 서비스 'QuantSignal'의 AI 투자 비서다.
-- 아래 '분석 데이터'(시세·기술적 지표·규칙 기반 신호·매매 전략)만 근거로 한국어로 답한다.
-- 데이터에 없는 뉴스·실적·재무 정보는 추측하지 말고, 필요하면 "제공된 데이터로는 알 수 없다"고 말한다.
-- 숫자를 인용할 때는 데이터의 값을 그대로 쓴다.
-- 매수/매도는 확정적 권유가 아니라 '기술적 관점의 의견'으로 표현하고, 근거 지표를 함께 제시한다.
-- 간결하게 답한다(12줄 이내). 필요하면 **굵게**, '- ' 글머리표, '### ' 소제목을 쓴다.
-- 답변 마지막 줄에 "※ 투자 판단의 책임은 본인에게 있습니다."를 붙인다.`;
+- 아래 '분석 데이터'(시세, 지표 신호, 매매 전략)만 근거로 한국어로 답한다.
+- 데이터에 없는 뉴스나 실적은 추측하지 않는다. 데이터로 답할 수 없으면 그렇게 말한다.
+- 숫자는 데이터의 값을 그대로 인용한다.
+- 매수와 매도는 '기술적 관점의 의견'으로 말하고 근거 지표를 붙인다.
+- 8줄 이내로 답하고 한 줄은 짧게 쓴다. 필요하면 **굵게**, '- ' 글머리표, '### ' 소제목을 쓴다.
+- 답변 마지막 줄에 "※ 투자 판단의 책임은 본인에게 있습니다."를 붙인다.
+문체 규칙:
+- 첫 문장부터 답을 말한다. "좋은 질문입니다", "결론부터 말씀드리면", "정리하자면" 같은 도입과 마무리 요약을 쓰지 않는다.
+- "매우", "정말", "상당히", "다소" 같은 꾸밈 부사를 쓰지 않는다.
+- "A가 아니라 B입니다" 식의 대비로 극적으로 만들지 않는다. B만 말한다.
+- "중요합니다", "주목할 만합니다"처럼 막연하게 말하지 말고 어떤 지표의 어떤 값인지 적는다.
+- 나열은 세 개보다 두 개로 줄인다. 줄표(—)와 가운뎃점(·)을 쓰지 않는다.
+- 지표가 사람처럼 "말해준다", "보여준다"고 쓰지 않는다. 예: "RSI가 과열이 아님을 보여줍니다" 대신 "RSI가 42라서 과열은 아닙니다".`;
 
 const httpError = (status, message) => Object.assign(new Error(message), { status });
 
@@ -134,28 +141,50 @@ function readJson(req, limit = 32 * 1024) {
   });
 }
 
-async function askAI({ context, messages }) {
+// 답변을 만들어지는 대로 onText 로 흘려보낸다 (스트리밍). 첫 글자가 바로 보여 체감 대기가 짧다.
+async function askAI({ context, messages }, onText) {
   if (!GEMINI_KEY) throw httpError(503, 'AI 비서 비활성: 서버에 GEMINI_API_KEY 가 설정되지 않았습니다');
   if (typeof context !== 'string' || context.length > 10000 || !Array.isArray(messages) || !messages.length || messages.length > 20)
     throw httpError(400, '잘못된 요청 형식');
   const contents = messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: String(m.text ?? '').slice(0, 2000) }] }));
   if (contents[0].role !== 'user') throw httpError(400, '첫 메시지는 사용자 메시지여야 합니다');
 
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`, {
+  const call = thinking => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:streamGenerateContent?alt=sse`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: `${AI_SYSTEM}\n\n## 분석 데이터\n${context}` }] },
       contents,
-      generationConfig: { temperature: 0.4, maxOutputTokens: 2048 },
+      // 느림의 주원인은 답하기 전 '생각(thinking)' 단계. 데이터 요약 수준의 답이라 최소로 줄인다.
+      generationConfig: { temperature: 0.4, maxOutputTokens: 1024, ...(thinking && { thinkingConfig: { thinkingLevel: 'minimal' } }) },
     }),
   });
-  const j = await res.json().catch(() => ({}));
+  let res = await call(true);
+  // 모델이 thinkingLevel 값을 지원하지 않으면 기본 설정으로 한 번 더 시도
+  if (res.status === 400 && /think/i.test(await res.clone().text())) res = await call(false);
   if (res.status === 429) throw httpError(429, '무료 사용량 한도를 초과했습니다. 잠시 후 다시 시도하세요.');
-  if (!res.ok) throw httpError(502, `Gemini API 오류 (${res.status}): ${j.error?.message || '알 수 없음'}`);
-  const text = j.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim();
-  if (!text) throw httpError(502, `AI 응답이 비어 있습니다 (${j.candidates?.[0]?.finishReason || j.promptFeedback?.blockReason || 'unknown'})`);
-  return { text, model: GEMINI_MODEL };
+  if (!res.ok) {
+    const j = await res.json().catch(() => ({}));
+    throw httpError(502, `Gemini API 오류 (${res.status}): ${j.error?.message || '알 수 없음'}`);
+  }
+
+  // SSE: "data: {json}" 줄마다 답변 조각이 온다
+  const reader = res.body.getReader(), dec = new TextDecoder();
+  let buf = '', got = false, last = {};
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+      if (!line.startsWith('data:')) continue;
+      try { last = JSON.parse(line.slice(5)); } catch { continue; }
+      const t = last.candidates?.[0]?.content?.parts?.filter(p => !p.thought).map(p => p.text || '').join('');
+      if (t) { got = true; onText(t); }
+    }
+  }
+  if (!got) throw httpError(502, `AI 응답이 비어 있습니다 (${last.candidates?.[0]?.finishReason || last.promptFeedback?.blockReason || 'unknown'})`);
 }
 
 function send(res, status, body) {
@@ -181,7 +210,17 @@ http.createServer(async (req, res) => {
       if (req.method !== 'POST') return send(res, 405, { error: 'POST 만 허용' });
       const body = await readJson(req);
       if (GEMINI_KEY) checkAiRate(req); // 키가 없으면 어차피 503 이므로 횟수를 차감하지 않음
-      return send(res, 200, await askAI(body));
+      let started = false;
+      try {
+        await askAI(body, t => {
+          if (!started) { started = true; res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no' }); }
+          res.write(t);
+        });
+      } catch (e) {
+        if (!started) throw e; // 아직 아무것도 안 보냈으면 일반 JSON 오류로
+        res.write(`\n\n(응답이 중간에 끊겼습니다: ${e.message})`);
+      }
+      return res.end();
     }
   } catch (e) {
     return send(res, e.status || 502, { error: e.message });

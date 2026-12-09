@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>QuantSignal — 기술적 분석 매매 신호</title>
+<title>QuantSignal</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
 <style>
@@ -65,14 +65,16 @@
   .toplist li > button { width: 100%; display: grid; grid-template-columns: 26px 1fr auto; gap: 4px 12px; align-items: center; padding: 12px 10px; background: none; border: 0; border-top: 1px solid var(--line); text-align: left; cursor: pointer; border-radius: 0; }
   .toplist li:first-child > button { border-top: 0; }
   .toplist li > button:hover { background: var(--panel2); }
-  .toplist .rk { grid-row: span 3; font-size: 18px; font-weight: 800; color: var(--dim); text-align: center; }
-  .toplist .nm b { font-size: 15px; } .toplist .nm small { color: var(--dim); margin-left: 6px; }
+  .toplist .rk { grid-row: span 2; font-size: 18px; font-weight: 800; color: var(--dim); text-align: center; }
+  .toplist .nm b { font-size: 15px; margin-right: 4px; }
   .toplist .rt { text-align: right; }
-  .toplist .why, .toplist .pl { grid-column: 2 / 4; font-size: 12.5px; color: var(--muted); }
-  .toplist .pl span { margin-right: 12px; }
+  .toplist .why { display: flex; flex-wrap: wrap; gap: 4px; font-size: 12px; color: var(--muted); }
+  .toplist .pl { text-align: right; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+  .toplist .pl i { display: inline-block; width: 10px; }
+  .tag { padding: 2px 8px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); color: #b5bac4; }
   .toplist .emp { padding: 20px 10px; color: var(--muted); }
-  .scorebar { display: inline-block; width: 60px; height: 5px; border-radius: 3px; background: var(--line); vertical-align: middle; margin-right: 6px; position: relative; overflow: hidden; }
-  .scorebar i { position: absolute; top: 0; bottom: 0; }
+  .dim { color: var(--dim); }
+  .mini + .mini { margin-left: 3px; }
   table.rank { width: 100%; border-collapse: collapse; font-size: 13px; }
   .rank th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
   .rank td { padding: 9px 10px; border-bottom: 1px solid #1b2030; white-space: nowrap; }
@@ -101,14 +103,14 @@
   .watch .wp span + span { font-size: 11.5px; }
   .head { display: flex; align-items: flex-end; gap: 18px; flex-wrap: wrap; }
   .head h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.4px; }
-  .head .meta { color: var(--muted); font-size: 12.5px; margin-top: 3px; }
+  .head .meta { color: var(--muted); font-size: 12.5px; margin-top: 4px; display: flex; gap: 10px; }
   .head .px { font-size: 30px; font-weight: 700; line-height: 1; }
   .head .chg { font-size: 15px; font-weight: 600; }
   .star { background: none; border: 1px solid var(--line); border-radius: 5px; padding: 5px 10px; cursor: pointer; color: var(--muted); font-size: 12.5px; }
   .star[aria-pressed="true"] { color: #f5b301; border-color: #5c4a10; }
   .src { font-size: 11.5px; padding: 3px 8px; border-radius: 4px; margin-left: auto; }
   .src.live { color: #34c77b; background: rgba(52,199,123,.1); } .src.sim { color: #f5a623; background: rgba(245,166,35,.12); }
-  .stats { display: grid; grid-template-columns: repeat(7, 1fr); margin: 16px 0; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
+  .stats { display: grid; grid-template-columns: 1fr 1fr 1fr 2fr; margin: 16px 0; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); }
   .stats div { padding: 10px 12px; border-right: 1px solid var(--line); }
   .stats div:last-child { border-right: 0; }
   .stats small { display: block; color: var(--muted); font-size: 11.5px; margin-bottom: 3px; }
@@ -116,9 +118,13 @@
   .toolbar button { background: none; border: 0; padding: 4px 10px; border-radius: 4px; color: var(--muted); cursor: pointer; font-size: 12.5px; }
   .toolbar button[aria-pressed="true"] { background: #222a3a; color: var(--text); }
   .toolbar .legend { margin-left: auto; font-size: 12px; color: var(--muted); }
+  .toolbar .sep { width: 1px; height: 16px; background: var(--line); margin: 0 6px; }
+  #layers button[aria-pressed="true"] { background: none; color: var(--text); box-shadow: inset 0 -2px var(--accent); border-radius: 0; }
   .pane { position: relative; }
   .pane .lbl { position: absolute; left: 10px; top: 6px; z-index: 2; font-size: 11.5px; color: var(--muted); pointer-events: none; }
   .pane + .pane { border-top: 1px solid var(--line); }
+  /* 보조 차트는 숨기지 않고 높이만 0: display:none 이면 폭이 0이 되어 동기화된 기간이 깨진다 */
+  .pane.sub.off { height: 0; overflow: hidden; border-top: 0; }
   #cMain { height: 380px; } #cRsi { height: 100px; } #cMacd { height: 130px; }
   .loading { position: absolute; inset: 0; display: none; place-items: center; background: rgba(11,14,20,.6); z-index: 3; color: var(--muted); }
   .loading.show { display: grid; }
@@ -153,7 +159,6 @@
   .plan dt { color: var(--muted); } .plan dd { margin: 0; text-align: right; }
   .plan dd.p { min-width: 58px; font-size: 12px; }
   .plan .rr { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; font-size: 13px; }
-  .plan .note { margin: 10px 0 0; font-size: 11.5px; color: var(--dim); line-height: 1.5; }
   .methods { list-style: none; margin: 0; padding: 0 14px 14px; }
   .methods li { padding: 11px 0; border-top: 1px solid var(--line); }
   .methods label { display: flex; align-items: center; gap: 9px; cursor: pointer; font-weight: 500; }
@@ -173,10 +178,6 @@
   .doc dt { color: var(--text); font-weight: 600; }
   .doc dd { margin: 0; }
   code { background: var(--bg); padding: 1px 6px; border-radius: 3px; font-size: 12px; color: #9ecbff; }
-  .arch { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 14px; }
-  .arch div { border: 1px solid var(--line); background: var(--panel2); border-radius: 6px; padding: 10px 14px; text-align: center; font-size: 12.5px; }
-  .arch div b { display: block; color: var(--text); margin-bottom: 2px; }
-  .arch span { color: var(--dim); font-size: 12px; }
   .disclaimer { margin-top: 18px; font-size: 11.5px; color: var(--dim); line-height: 1.6; }
 
   /* ===== AI 비서 ===== */
@@ -210,7 +211,7 @@
   @media (max-width: 1180px) {
     .app { grid-template-columns: 1fr; height: auto; }
     .side, .right { border: 0; border-bottom: 1px solid var(--line); }
-    .stats { grid-template-columns: repeat(4, 1fr); }
+    .stats { grid-template-columns: 1fr 1fr; }
     .top2, .factors { grid-template-columns: 1fr; }
     .risk { grid-template-columns: repeat(2, 1fr); }
     .brand small, .status .clock { display: none; }
@@ -221,7 +222,7 @@
 <header class="top">
   <div class="brand">
     <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="6" fill="#3b82f6"/><path d="M6 19l5-6 4 3 7-8" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    <div><b>QuantSignal</b><small>기술적 분석 매매 신호 시스템</small></div>
+    <div><b>QuantSignal</b><small>주식 매매 신호 추천</small></div>
   </div>
   <nav class="nav" aria-label="화면">
     <button id="navReco" aria-current="page">오늘의 추천</button>
@@ -229,7 +230,7 @@
   </nav>
   <div class="search" role="search">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7d8494" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-    <input id="q" type="search" autocomplete="off" placeholder="종목명 · 종목코드 · 티커 검색 (예: 삼성전자, 005930, AAPL)"
+    <input id="q" type="search" autocomplete="off" placeholder="종목명, 코드, 티커 검색 (예: 삼성전자, AAPL)"
            role="combobox" aria-expanded="false" aria-controls="results" aria-label="종목 검색">
     <kbd>/</kbd>
     <ul class="results" id="results" role="listbox" hidden></ul>
@@ -246,7 +247,7 @@
     <div class="reco-head">
       <div>
         <h1>오늘의 추천 종목</h1>
-        <p>국내·미국 대표 25개 종목을 5개 기술적 지표(이동평균·RSI·MACD·볼린저 밴드·스토캐스틱)로 자동 스크리닝했습니다.</p>
+        <p>국내 15개, 미국 10개 대표 종목을 5가지 지표로 분석했습니다.</p>
       </div>
       <div class="reco-meta num"><span id="recoMeta">분석 준비 중…</span><div class="progress"><i id="recoBar"></i></div></div>
     </div>
@@ -255,18 +256,18 @@
     </div>
     <button class="card ai-cta" id="briefBtn">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="#a78bfa" aria-hidden="true"><path d="M12 2l2.2 6.3L20 10l-5.8 1.7L12 18l-2.2-6.3L4 10l5.8-1.7z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg>
-      <div><b>AI 비서의 오늘 시장 브리핑</b><br><span>스크리닝 결과를 바탕으로 주목할 종목과 이유를 요약해 드립니다</span></div>
+      <div><b>AI 시장 브리핑</b><br><span>AI가 오늘 주목할 종목을 요약합니다</span></div>
       <span class="go">브리핑 받기 →</span>
     </button>
     <div class="top2">
-      <div class="card"><div class="ph"><b class="up">▲ 매수 추천 TOP 5</b><span>종합 점수 상위</span></div><ol class="toplist" id="topBuy"></ol></div>
-      <div class="card"><div class="ph"><b class="down">▼ 매도 주의 TOP 5</b><span>종합 점수 하위</span></div><ol class="toplist" id="topSell"></ol></div>
+      <div class="card"><div class="ph"><b class="up">▲ 매수 추천 TOP 5</b></div><ol class="toplist" id="topBuy"></ol></div>
+      <div class="card"><div class="ph"><b class="down">▼ 매도 주의 TOP 5</b></div><ol class="toplist" id="topSell"></ol></div>
     </div>
     <div class="card">
-      <div class="ph"><b style="color:var(--text);font-size:15px">전체 스크리닝 결과</b><span>행을 누르면 상세 분석으로 이동</span></div>
+      <div class="ph"><b style="color:var(--text);font-size:15px">전체 순위</b><span>종목을 누르면 상세 분석으로 이동</span></div>
       <div style="overflow-x:auto">
         <table class="rank num">
-          <thead><tr><th>#</th><th>종목</th><th class="r">현재가</th><th class="r">등락률</th><th>MA</th><th>RSI</th><th>MACD</th><th>BB</th><th>STO</th><th>종합 점수</th><th>의견</th><th class="r">목표가</th><th class="r">손절가</th></tr></thead>
+          <thead><tr><th>#</th><th>종목</th><th class="r">현재가</th><th class="r">등락률</th><th title="이동평균선, RSI, MACD, 볼린저 밴드, 스토캐스틱 순서">지표 신호 <small>(MA RSI MACD BB STO)</small></th><th>의견</th><th class="r">목표가</th></tr></thead>
           <tbody id="rankBody"></tbody>
         </table>
       </div>
@@ -285,10 +286,10 @@
   <main class="main">
     <div class="head">
       <div>
-        <h1 id="name">—</h1>
+        <h1 id="name">-</h1>
         <div class="meta" id="meta"></div>
       </div>
-      <div class="px num" id="px">—</div>
+      <div class="px num" id="px">-</div>
       <div class="chg num" id="chg"></div>
       <button class="star" id="star" aria-pressed="false">☆ 관심종목</button>
       <span class="src" id="src"></span>
@@ -297,14 +298,15 @@
     <div class="stats num" id="stats"></div>
 
     <div class="card">
-      <div class="toolbar" role="group" aria-label="기간">
-        <button data-m="1">1M</button><button data-m="3">3M</button><button data-m="6" aria-pressed="true">6M</button>
-        <button data-m="12">1Y</button><button data-m="0">2Y</button>
+      <div class="toolbar">
+        <span role="group" aria-label="기간" id="ranges"><button data-m="1">1개월</button><button data-m="3">3개월</button><button data-m="6" aria-pressed="true">6개월</button><button data-m="12">1년</button><button data-m="0">2년</button></span>
+        <span class="sep"></span>
+        <span role="group" aria-label="차트에 표시" id="layers"><button data-l="ma" aria-pressed="true">이동평균선</button><button data-l="bb" aria-pressed="false">볼린저 밴드</button><button data-l="sub" aria-pressed="false">RSI, MACD</button></span>
         <span class="legend num" id="legend"></span>
       </div>
       <div class="pane"><div class="lbl" id="ovl"></div><div id="cMain"></div><div class="loading" id="loading">시세 불러오는 중…</div></div>
-      <div class="pane"><div class="lbl">RSI 14 · 기준선 30 / 70</div><div id="cRsi"></div></div>
-      <div class="pane"><div class="lbl">MACD 12 26 9 · <span style="color:#4f9cff">MACD</span> · <span style="color:#f5a623">Signal</span></div><div id="cMacd"></div></div>
+      <div class="pane sub off"><div class="lbl">RSI (30 아래 과매도, 70 위 과매수)</div><div id="cRsi"></div></div>
+      <div class="pane sub off"><div class="lbl"><span style="color:#4f9cff">MACD</span> <span style="color:#f5a623">시그널</span></div><div id="cMacd"></div></div>
     </div>
 
     <section class="card report">
@@ -318,50 +320,27 @@
     </section>
 
     <details class="card">
-      <summary>분석 방법론</summary>
+      <summary>어떻게 계산하나요?</summary>
       <div class="doc">
         <dl id="mdoc"></dl>
-        <p style="margin:14px 0 0"><b>종합 의견 —</b> 선택한 기법의 신호를 매수 +1, 중립 0, 매도 −1로 수치화해 산술평균한다.
-        평균 ≥ +0.33 이면 <b class="up">매수</b>, ≤ −0.33 이면 <b class="down">매도</b>, 그 사이는 <b>중립</b> (동일 가중 다수결 앙상블).</p>
-        <p style="margin:10px 0 0"><b>매매 전략 —</b> ATR(14, 평균 실질 변동폭)과 최근 20거래일 고점·저점을 사용한다.
-        매수 의견: 목표가 = 20일 고점(현재가와 2% 이내로 가까우면 현재가 + 2×ATR), 손절가 = 20일 저점(현재가에서 3×ATR 넘게 멀거나 2% 이내로 가까우면 현재가 − 1.5×ATR).
-        중립 의견: 20일 고점 돌파 시 매수, 20일 저점 부근 분할 매수 관심, 저점 − 1×ATR 이탈 시 손절.
-        매도 의견: 20일 고점을 반등 매도 구간, 20일 저점을 재진입 관심 구간으로 제시한다.</p>
-      </div>
-    </details>
-
-    <details class="card">
-      <summary>시스템 구성 · API 아키텍처</summary>
-      <div class="doc">
-        <div class="arch">
-          <div><b>Client</b>HTML · JS<br>지표 계산 · 스크리닝 · 차트</div>
-          <span>→ REST →</span>
-          <div><b>API Server</b>Node.js<br>검증 · 정규화 · 캐시</div>
-          <span>→ HTTPS →</span>
-          <div><b>Yahoo Finance</b>일봉 OHLCV</div>
-          <div><b>KRX KIND</b>상장법인 목록</div>
-          <div><b>Google Gemini</b>AI 비서</div>
-        </div>
-        <dl>
-          <dt><code>GET /api/search?q=</code></dt><dd>KRX 상장법인 목록(코스피·코스닥 전 종목)의 한글 종목명·코드 검색 + 영문 질의는 Yahoo Finance 검색(해외 주식·ETF)을 합쳐 반환.</dd>
-          <dt><code>GET /api/chart?symbol=</code></dt><dd>Yahoo Finance 2년치 일봉을 결측치·휴장일 제거 후 <code>{time, open, high, low, close, volume}</code> 배열로 정규화. 종목별 5분 캐시.</dd>
-          <dt><code>POST /api/ai</code></dt><dd>클라이언트가 계산한 지표·신호·전략을 텍스트 컨텍스트로 보내면, 서버가 시스템 프롬프트와 함께 Gemini API에 전달해 답변을 받는다. API 키는 서버에만 보관.</dd>
-          <dt>CORS 중계</dt><dd>브라우저 동일 출처 정책으로 외부 API를 직접 호출할 수 없어 자체 서버가 중계한다. 입력값은 서버에서 검증한다.</dd>
-        </dl>
+        <p style="margin:14px 0 0"><b>종합 의견:</b> 지표마다 매수 +1, 중립 0, 매도 -1로 바꿔 평균을 냅니다.
+        +0.33 이상이면 <b class="up">매수</b>, -0.33 이하면 <b class="down">매도</b>, 그 사이는 <b>중립</b>입니다.</p>
+        <p style="margin:10px 0 0"><b>목표가와 손절가:</b> 최근 20일 최고가와 최저가를 기준으로 잡고,
+        현재가와 너무 가깝거나 멀면 하루 평균 변동폭(ATR)으로 조정합니다.</p>
       </div>
     </details>
 
     <p class="disclaimer">
       데이터 출처: Yahoo Finance, 한국거래소 KIND. 시세는 지연될 수 있습니다.<br>
-      본 서비스는 교육 목적의 과제물로, 제공되는 신호는 투자 권유가 아니며 투자 판단의 책임은 투자자 본인에게 있습니다.
+      교육용 과제이며 투자 권유가 아닙니다. 투자 판단의 책임은 본인에게 있습니다.
     </p>
   </main>
 
   <aside class="right" aria-label="매매 신호">
     <div class="ph">종합 투자 의견</div>
     <div class="verdict">
-      <div class="s" id="vsub">—</div>
-      <div class="v" id="vtext">—</div>
+      <div class="s" id="vsub">-</div>
+      <div class="v" id="vtext">-</div>
       <div class="s num" id="vscore"></div>
       <div class="gauge"><i id="needle" style="left:50%"></i></div>
       <div class="gl"><span>매도</span><span>중립</span><span>매수</span></div>
@@ -380,7 +359,7 @@
 <aside class="drawer" id="drawer" aria-label="AI 투자 비서" hidden>
   <div class="dh">
     <svg width="26" height="26" viewBox="0 0 24 24" fill="#a78bfa" aria-hidden="true"><path d="M12 2l2.2 6.3L20 10l-5.8 1.7L12 18l-2.2-6.3L4 10l5.8-1.7z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg>
-    <div><b>AI 투자 비서</b><small id="aiSub">—</small></div>
+    <div><b>AI 투자 비서</b><small id="aiSub">-</small></div>
     <button id="aiClear" style="margin-left:auto">대화 지우기</button>
     <button class="x" id="aiClose" aria-label="닫기">×</button>
   </div>
@@ -391,7 +370,7 @@
       <li>프로젝트 폴더에 <code>.env</code> 파일을 만들고 <code>GEMINI_API_KEY=발급받은키</code> 입력</li>
       <li>서버 재시작 (<code>npm start</code>)</li>
     </ol>
-    AI 비서 없이도 추천·리포트·매매 전략 기능은 모두 동작합니다.
+    AI 비서가 꺼져 있어도 추천과 차트는 동작합니다.
   </div>
   <div class="msgs" id="msgs" aria-live="polite"></div>
   <div class="sugg" id="sugg"></div>
@@ -424,7 +403,7 @@ async function loadData(sym) {
   } catch (e) {
     if (/존재하지|데이터 없음|잘못된/.test(e.message)) return { error: e.message };
     console.warn('API 실패, 오프라인 데이터로 대체:', e.message);
-    return { symbol: sym, name: sym, exchange: '—', currency: /\.K[SQ]$/.test(sym) ? 'KRW' : 'USD', candles: genData(sym), live: false, error: e.message };
+    return { symbol: sym, name: sym, exchange: '-', currency: /\.K[SQ]$/.test(sym) ? 'KRW' : 'USD', candles: genData(sym), live: false, error: e.message };
   }
 }
 
@@ -469,27 +448,33 @@ function atr(d, n = 14) { // Wilder 평활 평균 실질 변동폭
 }
 
 // ---------- 분석 기법: run(d, c, P) → { value, reason, signal: +1 | 0 | -1, raw } ----------
+// tag: 추천 목록에 붙는 짧은 꼬리표, reason: 한 줄 설명, value: 실제 지표 값
 const METHODS = [
-  { id: 'ma', short: 'MA', name: '이동평균선 교차', sub: 'MA 20 / 60', on: true,
-    doc: '20일·60일 단순이동평균의 위치로 추세를 판단. 단기선이 장기선을 1% 넘게 상회하면 상승추세(골든크로스) → 매수, 1% 넘게 하회하면 하락추세(데드크로스) → 매도.',
+  { id: 'ma', short: 'MA', name: '이동평균선', sub: '20일, 60일', on: true,
+    doc: '20일선과 60일선의 위치로 추세를 판단합니다. 20일선이 60일선보다 1% 넘게 위면 상승 추세라 매수, 1% 넘게 아래면 하락 추세라 매도입니다.',
     run(d, c, P) { const a = sma(c, 20).at(-1), b = sma(c, 60).at(-1), g = (a / b - 1) * 100;
-      return { raw: g, value: `MA20 ${P(a)} · MA60 ${P(b)}`, reason: `20일선이 60일선 대비 ${pct(g)} — ${g > 1 ? '상승추세 (골든크로스 국면)' : g < -1 ? '하락추세 (데드크로스 국면)' : '추세 불분명'}`, signal: g > 1 ? 1 : g < -1 ? -1 : 0 }; } },
-  { id: 'rsi', short: 'RSI', name: 'RSI', sub: '14', on: true,
-    doc: 'RSI = 100 − 100 / (1 + RS), RS = 평균 상승폭 / 평균 하락폭 (Wilder 평활). 30 이하 과매도 → 매수, 70 이상 과매수 → 매도.',
+      return { raw: g, value: `20일 ${P(a)} / 60일 ${P(b)}`, tag: g > 1 ? '상승 추세' : g < -1 ? '하락 추세' : '추세 없음',
+        reason: `20일선이 60일선보다 ${Math.abs(g).toFixed(1)}% ${g >= 0 ? '위' : '아래'}`, signal: g > 1 ? 1 : g < -1 ? -1 : 0 }; } },
+  { id: 'rsi', short: 'RSI', name: 'RSI', sub: '14일', on: true,
+    doc: '최근 14일 동안 오른 힘과 내린 힘을 비교한 0~100 사이 값입니다. 30 미만이면 많이 빠진 상태(과매도)라 매수, 70 초과면 많이 오른 상태(과매수)라 매도입니다.',
     run(d, c) { const v = rsi(c).at(-1);
-      return { raw: v, value: `RSI ${v.toFixed(1)}`, reason: v < 30 ? `RSI ${v.toFixed(0)} 과매도 구간 — 기술적 반등 기대` : v > 70 ? `RSI ${v.toFixed(0)} 과매수 구간 — 단기 조정 가능성` : `RSI ${v.toFixed(0)} 정상 범위 (30–70)`, signal: v < 30 ? 1 : v > 70 ? -1 : 0 }; } },
+      return { raw: v, value: `RSI ${v.toFixed(1)}`, tag: v < 30 ? '과매도' : v > 70 ? '과매수' : 'RSI 보통',
+        reason: `RSI ${v.toFixed(0)}, ${v < 30 ? '많이 빠져 반등 기대' : v > 70 ? '많이 올라 조정 가능' : '정상 범위'}`, signal: v < 30 ? 1 : v > 70 ? -1 : 0 }; } },
   { id: 'macd', short: 'MACD', name: 'MACD', sub: '12, 26, 9', on: true,
-    doc: 'MACD = EMA12 − EMA26, Signal = MACD의 EMA9. 히스토그램(MACD − Signal) > 0 이면 상승 모멘텀 → 매수, < 0 이면 매도. |히스토그램| < 주가의 0.1% 는 중립.',
+    doc: '단기 평균(12일)과 장기 평균(26일)의 차이로 오르는 힘을 봅니다. MACD선이 시그널선 위면 매수, 아래면 매도입니다.',
     run(d, c, P) { const { m, s, h } = macd(c), hv = h.at(-1), th = c.at(-1) * 0.001;
-      return { raw: hv / c.at(-1), value: `MACD ${P(m.at(-1), 2)} · Sig ${P(s.at(-1), 2)}`, reason: hv > th ? 'MACD가 시그널선 위 — 단기 상승 모멘텀' : hv < -th ? 'MACD가 시그널선 아래 — 단기 하락 모멘텀' : 'MACD와 시그널선 수렴 — 방향성 약함', signal: hv > th ? 1 : hv < -th ? -1 : 0 }; } },
-  { id: 'bb', short: 'BB', name: '볼린저 밴드', sub: '20, 2σ', on: true,
-    doc: '중심선 = MA20, 상·하단 = 중심선 ± 2σ. %B = (종가 − 하단) / (상단 − 하단). %B < 0.05 하단 근접 → 매수, > 0.95 상단 근접 → 매도 (평균회귀 가정).',
+      return { raw: hv / c.at(-1), value: `MACD ${P(m.at(-1), 2)} / 시그널 ${P(s.at(-1), 2)}`, tag: hv > th ? '상승 힘' : hv < -th ? '하락 힘' : '힘 약함',
+        reason: hv > th ? 'MACD가 시그널선 위, 오르는 힘이 강함' : hv < -th ? 'MACD가 시그널선 아래, 내리는 힘이 강함' : 'MACD와 시그널선이 붙어 방향 약함', signal: hv > th ? 1 : hv < -th ? -1 : 0 }; } },
+  { id: 'bb', short: 'BB', name: '볼린저 밴드', sub: '20일', on: true,
+    doc: '20일 평균 위아래로 그린 가격 범위입니다. 가격이 아래쪽 끝에 닿으면 매수, 위쪽 끝에 닿으면 매도입니다.',
     run(d, c, P) { const b = bollinger(c), u = b.up.at(-1), l = b.lo.at(-1), pb = (c.at(-1) - l) / (u - l);
-      return { raw: pb, value: `%B ${pb.toFixed(2)} · ${P(l)} – ${P(u)}`, reason: pb < 0.05 ? '볼린저 하단 근접/이탈 — 단기 반등 기대' : pb > 0.95 ? '볼린저 상단 근접/돌파 — 단기 과열' : `볼린저 밴드 내부 (%B ${pb.toFixed(2)})`, signal: pb < 0.05 ? 1 : pb > 0.95 ? -1 : 0 }; } },
-  { id: 'stoch', short: 'STO', name: '스토캐스틱', sub: '14, 3', on: true,
-    doc: '%K = (종가 − 14일 최저) / (14일 최고 − 14일 최저) × 100, %D = %K의 3일 평균. %D 20 이하 과매도 → 매수, 80 이상 과매수 → 매도.',
+      return { raw: pb, value: `범위 ${P(l)} ~ ${P(u)}`, tag: pb < 0.05 ? '밴드 바닥' : pb > 0.95 ? '밴드 천장' : '밴드 안',
+        reason: pb < 0.05 ? '가격이 밴드 아래 끝, 반등 기대' : pb > 0.95 ? '가격이 밴드 위 끝, 과열' : `가격이 밴드 안 (위치 ${(pb * 100).toFixed(0)}%)`, signal: pb < 0.05 ? 1 : pb > 0.95 ? -1 : 0 }; } },
+  { id: 'stoch', short: 'STO', name: '스토캐스틱', sub: '14일', on: true,
+    doc: '최근 14일 가격 범위에서 지금 가격이 어디쯤인지 봅니다(0~100). 20 미만이면 매수, 80 초과면 매도입니다.',
     run(d) { const k = stochastic(d), D = k.slice(-3).reduce((a, b) => a + b, 0) / 3;
-      return { raw: D, value: `%K ${k.at(-1).toFixed(1)} · %D ${D.toFixed(1)}`, reason: D < 20 ? `스토캐스틱 %D ${D.toFixed(0)} 과매도` : D > 80 ? `스토캐스틱 %D ${D.toFixed(0)} 과매수` : `스토캐스틱 %D ${D.toFixed(0)} 중립 구간`, signal: D < 20 ? 1 : D > 80 ? -1 : 0 }; } },
+      return { raw: D, value: `%K ${k.at(-1).toFixed(1)} / %D ${D.toFixed(1)}`, tag: D < 20 ? '단기 바닥' : D > 80 ? '단기 고점' : '단기 보통',
+        reason: `14일 범위 중 ${D.toFixed(0)}% 위치, ${D < 20 ? '바닥권' : D > 80 ? '고점권' : '중간'}`, signal: D < 20 ? 1 : D > 80 ? -1 : 0 }; } },
 ];
 
 // 공통 평가: 지정한 기법들로 신호·종합 점수·의견 산출 (스크리닝과 상세 분석이 같이 사용)
@@ -508,10 +493,10 @@ function makePlan(d, v) {
   if (v === 1) {
     const target = hi > p * 1.02 ? hi : p + 2 * A;
     const stop = lo < p * 0.98 && lo > p - 3 * A ? lo : p - 1.5 * A;
-    return { title: '매수 전략', tone: 'up', rows: [['진입가 (현재가)', p], ['목표가', target], ['손절가', stop]], rr: (target - p) / (p - stop), p, A, hi, lo };
+    return { title: '매수 전략', tone: 'up', rows: [['진입가', p], ['목표가', target], ['손절가', stop]], rr: (target - p) / (p - stop), p, A, hi, lo };
   }
-  if (v === -1) return { title: '비중 축소 · 관망', tone: 'down', rows: [['반등 시 매도 구간', hi], ['재진입 관심 구간', lo], ['추세 이탈 기준', p - A]], p, A, hi, lo };
-  return { title: '관망 · 조건부 진입', tone: 'flat', rows: [['돌파 매수 기준', hi], ['지지선 매수 관심', lo], ['손절 기준', lo - A]], p, A, hi, lo };
+  if (v === -1) return { title: '비중 줄이기', tone: 'down', rows: [['반등 시 매도', hi], ['다시 살 가격', lo], ['추가 하락 기준', p - A]], p, A, hi, lo };
+  return { title: '지켜보기', tone: 'flat', rows: [['돌파 시 매수', hi], ['지지선', lo], ['손절 기준', lo - A]], p, A, hi, lo };
 }
 
 // ---------- 화면 전환 ----------
@@ -521,7 +506,7 @@ function show(v) {
   $('viewReco').hidden = v !== 'reco'; $('viewAna').hidden = v !== 'ana';
   $('navReco').setAttribute('aria-current', v === 'reco' ? 'page' : 'false');
   $('navAna').setAttribute('aria-current', v === 'ana' ? 'page' : 'false');
-  if (v === 'reco') { history.replaceState(null, '', '#reco'); document.title = '오늘의 추천 — QuantSignal'; }
+  if (v === 'reco') { history.replaceState(null, '', '#reco'); document.title = '오늘의 추천 | QuantSignal'; }
   updateAiSub();
 }
 $('navReco').addEventListener('click', () => show('reco'));
@@ -551,7 +536,7 @@ async function runScreener() {
   };
   await Promise.all(Array.from({ length: 5 }, work)); // 동시 요청 5개로 제한
   const live = screen.filter(s => s.x.live).length;
-  $('recoMeta').textContent = `${t0.toLocaleString('ko-KR')} 기준 · ${screen.length}개 종목 분석 완료${live < screen.length ? ` (오프라인 데이터 ${screen.length - live}개)` : ''}`;
+  $('recoMeta').textContent = `${t0.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })} 기준 ${screen.length}개 종목${live < screen.length ? ` (오프라인 ${screen.length - live}개)` : ''}`;
 }
 // 동점이면 추세 강도(MA 괴리율) 순
 const rankSort = (a, b) => b.e.score - a.e.score || b.e.by.ma.raw - a.e.by.ma.raw;
@@ -559,15 +544,17 @@ function renderReco() {
   const list = screen.filter(s => filter === 'all' || (filter === 'kr') === s.kr).sort(rankSort);
   const pctTo = (v, p) => pct((v / p - 1) * 100);
   const item = (s, i, side) => {
-    const reasons = s.e.res.filter(r => r.signal === side).map(r => r.reason).slice(0, 2);
+    const tags = s.e.res.filter(r => r.signal === side).map(r => `<span class="tag">${esc(r.tag)}</span>`).join('');
     const pl = s.plan, cur = s.x.currency;
+    // 매수 의견이면 목표가/손절가, 아니면 핵심 가격 하나만
     const planTxt = s.e.verdict === 1
-      ? `<span>목표 ${money(pl.rows[1][1], cur)} <b class="up">${pctTo(pl.rows[1][1], pl.p)}</b></span><span>손절 ${money(pl.rows[2][1], cur)} <b class="down">${pctTo(pl.rows[2][1], pl.p)}</b></span>`
-      : `<span>${pl.rows[0][0]} ${money(pl.rows[0][1], cur)}</span><span>${pl.rows[1][0]} ${money(pl.rows[1][1], cur)}</span>`;
+      ? `목표 ${money(pl.rows[1][1], cur)} <b class="up">${pctTo(pl.rows[1][1], pl.p)}</b><i></i>손절 ${money(pl.rows[2][1], cur)} <b class="down">${pctTo(pl.rows[2][1], pl.p)}</b>`
+      : side < 0 && s.e.verdict === 0 ? `${pl.rows[1][0]} ${money(pl.rows[1][1], cur)}` // 매도 주의 목록에 '매수' 문구가 뜨지 않게
+      : `${pl.rows[0][0]} ${money(pl.rows[0][1], cur)}`;
     return `<li><button data-sym="${esc(s.sym)}"><span class="rk">${i + 1}</span>
-      <span class="nm"><b>${esc(s.x.name)}</b><small>${esc(s.sym)}</small></span>
+      <span class="nm"><b>${esc(s.x.name)}</b> <span class="badge b${s.e.verdict}">${SIG[s.e.verdict]}</span></span>
       <span class="rt num">${money(s.x.candles.at(-1).close, cur)} <span class="${dir(s.chg)}">${pct(s.chg)}</span></span>
-      <span class="why">${scoreBar(s.e.score)}<span class="badge b${s.e.verdict}">${SIG[s.e.verdict]} ${s.e.score >= 0 ? '+' : ''}${s.e.score.toFixed(1)}</span> &nbsp;${reasons.map(esc).join(' · ') || '뚜렷한 신호 없음'}</span>
+      <span class="why">${tags || '뚜렷한 신호 없음'}</span>
       <span class="pl num">${planTxt}</span></button></li>`;
   };
   const buys = list.filter(s => s.e.score > 0).slice(0, 5), sells = list.filter(s => s.e.score < 0).reverse().slice(0, 5);
@@ -575,16 +562,12 @@ function renderReco() {
   $('topSell').innerHTML = sells.map((s, i) => item(s, i, -1)).join('') || '<li class="emp">현재 매도 신호가 우세한 종목이 없습니다.</li>';
   $('rankBody').innerHTML = list.map((s, i) => {
     const cur = s.x.currency, pl = s.plan, buy = s.e.verdict === 1;
-    return `<tr data-sym="${esc(s.sym)}" tabindex="0"><td>${i + 1}</td><td><b>${esc(s.x.name)}</b><small>${esc(s.sym)}</small></td>
+    return `<tr data-sym="${esc(s.sym)}" tabindex="0"><td class="dim">${i + 1}</td><td><b>${esc(s.x.name)}</b></td>
       <td class="r">${money(s.x.candles.at(-1).close, cur)}</td><td class="r ${dir(s.chg)}">${pct(s.chg)}</td>
-      ${METHODS.map(m => { const r = s.e.by[m.id]; return `<td><span class="mini b${r.signal}" title="${esc(r.reason)}">${r.signal > 0 ? '▲' : r.signal < 0 ? '▼' : '–'}</span></td>`; }).join('')}
-      <td>${scoreBar(s.e.score)}${s.e.score >= 0 ? '+' : ''}${s.e.score.toFixed(1)}</td><td><span class="badge b${s.e.verdict}">${SIG[s.e.verdict]}</span></td>
-      <td class="r">${buy ? money(pl.rows[1][1], cur) : '—'}</td><td class="r">${buy ? money(pl.rows[2][1], cur) : '—'}</td></tr>`;
+      <td>${METHODS.map(m => { const r = s.e.by[m.id]; return `<span class="mini b${r.signal}" title="${m.name}: ${esc(r.reason)}">${r.signal > 0 ? '▲' : r.signal < 0 ? '▼' : '–'}</span>`; }).join('')}</td>
+      <td><span class="badge b${s.e.verdict}">${SIG[s.e.verdict]}</span></td>
+      <td class="r">${buy ? money(pl.rows[1][1], cur) : '<span class="dim">-</span>'}</td></tr>`;
   }).join('');
-}
-function scoreBar(s) {
-  const w = Math.abs(s) * 50, left = s >= 0 ? 50 : 50 - w;
-  return `<span class="scorebar"><i style="left:${left}%;width:${w}%;background:${s >= 0 ? 'var(--up)' : 'var(--down)'}"></i></span>`;
 }
 $('mktFilter').addEventListener('click', e => {
   const f = e.target.dataset.f; if (!f) return; filter = f;
@@ -602,7 +585,7 @@ const base = {
   crosshair: { mode: 0 }, autoSize: true,
 };
 const LC = LightweightCharts;
-const cMain = LC.createChart($('cMain'), { ...base, rightPriceScale: { ...base.rightPriceScale, scaleMargins: { top: 0.08, bottom: 0.22 } }, timeScale: { ...base.timeScale, visible: false } });
+const cMain = LC.createChart($('cMain'), { ...base, rightPriceScale: { ...base.rightPriceScale, scaleMargins: { top: 0.08, bottom: 0.22 } } }); // 날짜 축은 보조 차트를 켜면 맨 아래(MACD)로 옮긴다
 const cRsi = LC.createChart($('cRsi'), { ...base, timeScale: { ...base.timeScale, visible: false } });
 const cMacd = LC.createChart($('cMacd'), base);
 const charts = [cMain, cRsi, cMacd];
@@ -632,6 +615,7 @@ const DEFAULT_WL = [
 let WL; try { WL = JSON.parse(localStorage.getItem('wl')) || DEFAULT_WL; } catch { WL = DEFAULT_WL; }
 const saveWL = () => localStorage.setItem('wl', JSON.stringify(WL));
 const enabled = new Set(METHODS.filter(m => m.on).map(m => m.id));
+const layers = new Set(['ma']);
 
 // ---------- 종목 선택 ----------
 async function select(sym) {
@@ -646,16 +630,16 @@ async function select(sym) {
 
 function drawHeader() {
   const d = D.candles, last = d.at(-1), prev = d.at(-2) || last, ch = last.close - prev.close, cp = ch / prev.close * 100, y = d.slice(-252);
-  document.title = `${D.name} ${money(last.close, D.currency)} — QuantSignal`;
+  document.title = `${D.name} ${money(last.close, D.currency)} | QuantSignal`;
   $('name').textContent = D.name;
-  $('meta').textContent = [D.symbol, D.exchange, D.sector, `${last.time} 기준`].filter(Boolean).join(' · ');
+  $('meta').innerHTML = [D.exchange, D.symbol, D.sector, `${last.time} 기준`].filter(Boolean).map(s => `<span>${esc(s)}</span>`).join('');
   $('px').textContent = money(last.close, D.currency); $('px').className = 'px num ' + dir(ch);
   $('chg').innerHTML = `<span class="${dir(ch)}">${ch > 0 ? '▲' : ch < 0 ? '▼' : ''} ${money(Math.abs(ch), D.currency)} (${pct(cp)})</span>`;
   $('src').className = 'src ' + (D.live ? 'live' : 'sim');
-  $('src').textContent = D.live ? `● 실시간 연동 · ${D.source} · ${new Date(D.fetchedAt).toLocaleTimeString('ko-KR')}` : `오프라인 데이터 (API 연결 실패)`;
-  const st = [['시가', money(last.open, D.currency)], ['고가', money(last.high, D.currency)], ['저가', money(last.low, D.currency)],
-    ['거래량', compact(last.volume)], ['52주 최고', money(Math.max(...y.map(x => x.high)), D.currency)], ['52주 최저', money(Math.min(...y.map(x => x.low)), D.currency)],
-    ['20일 평균 거래량', compact(d.slice(-20).reduce((a, x) => a + x.volume, 0) / Math.min(20, d.length))]];
+  $('src').textContent = D.live ? '● 실시간 연동' : '오프라인 데이터';
+  $('src').title = D.live ? `${D.source}, ${new Date(D.fetchedAt).toLocaleTimeString('ko-KR')} 조회` : 'API 연결 실패로 시뮬레이션 데이터 표시';
+  const st = [['오늘 고가', money(last.high, D.currency)], ['오늘 저가', money(last.low, D.currency)], ['거래량', compact(last.volume)],
+    ['52주 범위', `${money(Math.min(...y.map(x => x.low)), D.currency)} ~ ${money(Math.max(...y.map(x => x.high)), D.currency)}`]];
   $('stats').innerHTML = st.map(([k, v]) => `<div><small>${k}</small>${v}</div>`).join('');
   const inWl = WL.some(w => w.symbol === D.symbol);
   $('star').setAttribute('aria-pressed', inWl); $('star').textContent = inWl ? '★ 관심종목' : '☆ 관심종목';
@@ -668,10 +652,10 @@ function drawChart() {
   const ser = a => a.map((v, i) => v == null || Number.isNaN(v) ? { time: d[i].time } : { time: d[i].time, value: v });
   candles.setData(d);
   vol.setData(d.map(x => ({ time: x.time, value: x.volume, color: x.close >= x.open ? 'rgba(240,68,82,.3)' : 'rgba(49,130,246,.3)' })));
-  const showMA = enabled.has('ma'), showBB = enabled.has('bb'), bb = bollinger(c);
+  const showMA = layers.has('ma'), showBB = layers.has('bb'), bb = bollinger(c);
   ov.ma20.setData(showMA ? ser(sma(c, 20)) : []); ov.ma60.setData(showMA ? ser(sma(c, 60)) : []);
   ov.bbU.setData(showBB ? ser(bb.up) : []); ov.bbM.setData(showBB ? ser(bb.mid) : []); ov.bbL.setData(showBB ? ser(bb.lo) : []);
-  $('ovl').innerHTML = [showMA && '<span style="color:#f5a623">MA20</span> <span style="color:#a78bfa">MA60</span>', showBB && '<span style="color:#8b93a1">BB 20 2σ</span>'].filter(Boolean).join(' · ');
+  $('ovl').innerHTML = [showMA && '<span style="color:#f5a623">20일선</span> <span style="color:#a78bfa">60일선</span>', showBB && '<span style="color:#8b93a1">볼린저 밴드</span>'].filter(Boolean).join('&nbsp;&nbsp;');
   rsiS.setData(ser(rsi(c)));
   const m = macd(c);
   macdM.setData(ser(m.m)); macdS.setData(ser(m.s));
@@ -682,7 +666,7 @@ function drawChart() {
 
 function setRange(m) {
   range = m;
-  document.querySelectorAll('.toolbar button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.m === m));
+  document.querySelectorAll('#ranges button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.m === m));
   if (!D) return;
   const to = D.candles.at(-1).time;
   if (!m) return cMain.timeScale().fitContent();
@@ -692,7 +676,7 @@ function setRange(m) {
 
 function showLegend(b) {
   if (!b) return; const P = v => money(v, D.currency), cl = b.close >= b.open ? 'up' : 'down';
-  $('legend').innerHTML = `${b.time} &nbsp; 시 <span class="${cl}">${P(b.open)}</span> 고 <span class="${cl}">${P(b.high)}</span> 저 <span class="${cl}">${P(b.low)}</span> 종 <span class="${cl}">${P(b.close)}</span> &nbsp; 거래량 ${compact(b.volume)}`;
+  $('legend').innerHTML = `${b.time.slice(2).replaceAll('-', '.')}&nbsp; 종가 <span class="${cl}">${P(b.close)}</span>&nbsp; 거래량 ${compact(b.volume)}`;
 }
 cMain.subscribeCrosshairMove(p => { if (!D) return; const b = p.time && p.seriesData.get(candles); showLegend(b ? D.candles.find(x => x.time === p.time) : D.candles.at(-1)); });
 
@@ -700,7 +684,7 @@ cMain.subscribeCrosshairMove(p => { if (!D) return; const b = p.time && p.series
 $('methods').innerHTML = METHODS.map(m => `<li id="m-${m.id}"><label><input type="checkbox" value="${m.id}" ${m.on ? 'checked' : ''}>
   ${m.name} <small style="color:var(--dim);font-weight:400">${m.sub}</small><span class="badge" id="b-${m.id}"></span></label><div class="why" id="w-${m.id}"></div></li>`).join('');
 $('mdoc').innerHTML = METHODS.map(m => `<dt>${m.name} (${m.sub})</dt><dd>${m.doc}</dd>`).join('');
-$('methods').addEventListener('change', e => { e.target.checked ? enabled.add(e.target.value) : enabled.delete(e.target.value); if (D) { drawChart(); analyze(); } });
+$('methods').addEventListener('change', e => { e.target.checked ? enabled.add(e.target.value) : enabled.delete(e.target.value); if (D) analyze(); });
 
 function analyze() {
   const d = Object.assign([...D.candles], { cur: D.currency }), cur = D.currency;
@@ -709,46 +693,44 @@ function analyze() {
     const on = enabled.has(m.id), r = E?.by[m.id];
     $('m-' + m.id).classList.toggle('off', !on);
     $('b-' + m.id).className = r ? 'badge b' + r.signal : 'badge'; $('b-' + m.id).textContent = r ? SIG[r.signal] : '';
-    $('w-' + m.id).innerHTML = r ? `<b class="num">${r.value}</b><br>${r.reason}` : on ? '데이터 부족 (최소 70거래일 필요)' : '';
+    $('w-' + m.id).textContent = r ? r.reason : on ? '데이터 부족 (최소 70거래일 필요)' : '';
+    $('w-' + m.id).title = r ? r.value : '';
   }
   planLines.forEach(l => candles.removePriceLine(l)); planLines = [];
   if (!E || !E.res.length) {
     [1, 0, -1].forEach(k => $('n' + k).textContent = 0);
-    $('vtext').textContent = '—'; $('vtext').className = 'v'; $('vsub').textContent = E ? '분석 기법을 선택하세요' : '데이터 부족'; $('vscore').textContent = ''; $('needle').style.left = '50%';
+    $('vtext').textContent = '-'; $('vtext').className = 'v'; $('vsub').textContent = E ? '분석 기법을 선택하세요' : '데이터 부족'; $('vscore').textContent = ''; $('needle').style.left = '50%';
     $('plan').innerHTML = ''; $('rSum').textContent = ''; $('rPos').innerHTML = $('rNeg').innerHTML = $('rRisk').innerHTML = ''; $('rBadge').textContent = ''; PL = null;
     return;
   }
   const { res, score, verdict: v } = E, n = k => res.filter(r => r.signal === k).length;
   [1, 0, -1].forEach(k => $('n' + k).textContent = n(k));
-  $('vsub').textContent = `${D.name} · ${res.length}개 기법 종합`;
+  $('vsub').textContent = `지표 ${res.length}개 종합`;
   $('vtext').textContent = SIG[v]; $('vtext').className = 'v ' + ['down', 'flat', 'up'][v + 1];
-  $('vscore').textContent = `종합 점수 ${score >= 0 ? '+' : ''}${score.toFixed(2)} / ±1.00`;
+  $('vscore').textContent = `점수 ${score >= 0 ? '+' : ''}${score.toFixed(2)}`;
   $('needle').style.left = (score + 1) * 50 + '%';
 
   // 매매 전략 + 차트에 가격선 표시
   PL = makePlan(d, v);
   const pv = x => pct((x / PL.p - 1) * 100);
   $('plan').innerHTML = `<h3 class="${PL.tone}">${PL.title}</h3><dl>${PL.rows.map(([k, x]) => `<dt>${k}</dt><dd>${money(x, cur)}</dd><dd class="p ${dir(x - PL.p)}">${Math.abs(x - PL.p) < 1e-9 ? '' : pv(x)}</dd>`).join('')}</dl>
-    ${PL.rr ? `<div class="rr"><span style="color:var(--muted)">손익비 (Reward/Risk)</span><b>${PL.rr.toFixed(2)} : 1</b></div>` : ''}
-    <p class="note">ATR(14) ${money(PL.A, cur)} · 20일 고점 ${money(PL.hi, cur)} · 20일 저점 ${money(PL.lo, cur)}</p>`;
+    ${PL.rr ? `<div class="rr"><span style="color:var(--muted)">손익비</span><b>${PL.rr.toFixed(1)} : 1</b></div>` : ''}`;
   const colors = { 목표가: '#f04452', 손절가: '#3182f6' };
-  PL.rows.filter(([k]) => !k.startsWith('진입')).forEach(([k, x]) => planLines.push(candles.createPriceLine({ price: x, color: colors[k] || '#8b93a1', lineStyle: 2, lineWidth: 1, axisLabelVisible: true, title: k })));
+  // 차트에는 핵심 가격 2개만 (3개면 라벨이 겹친다)
+  (v === 1 ? PL.rows.slice(1) : PL.rows.slice(0, 2)).forEach(([k, x]) => planLines.push(candles.createPriceLine({ price: x, color: colors[k] || '#8b93a1', lineStyle: 2, lineWidth: 1, axisLabelVisible: true, title: k })));
 
   // 분석 리포트 (규칙 기반 자연어 생성)
-  const by = E.by, s = [];
-  if (by.ma) s.push(by.ma.signal > 0 ? `중기적으로 20일선이 60일선 위에 있는 상승 추세입니다(괴리율 ${pct(by.ma.raw)}).` : by.ma.signal < 0 ? `중기적으로 20일선이 60일선 아래에 있는 하락 추세입니다(괴리율 ${pct(by.ma.raw)}).` : '20일선과 60일선이 붙어 있어 뚜렷한 추세가 없는 횡보 구간입니다.');
-  if (by.macd) s.push(by.macd.signal > 0 ? 'MACD가 시그널선 위에 있어 단기 모멘텀은 개선되고 있습니다.' : by.macd.signal < 0 ? 'MACD가 시그널선 아래에 있어 단기 모멘텀은 약해지고 있습니다.' : 'MACD는 시그널선과 수렴해 방향성이 약합니다.');
-  if (by.rsi) s.push(`RSI는 ${by.rsi.raw.toFixed(0)}로 ${by.rsi.signal > 0 ? '과매도' : by.rsi.signal < 0 ? '과매수' : '정상'} 구간입니다.`);
-  s.push(`선택한 ${res.length}개 지표 중 매수 ${n(1)} · 중립 ${n(0)} · 매도 ${n(-1)}로 종합 의견은 <b class="${['down', 'flat', 'up'][v + 1]}">${SIG[v]}</b>입니다.`);
-  s.push(v === 1 ? `현재가 진입 시 목표가 ${money(PL.rows[1][1], cur)}(${pv(PL.rows[1][1])}), 손절가 ${money(PL.rows[2][1], cur)}(${pv(PL.rows[2][1])})를 제시합니다.`
-    : v === -1 ? `신규 매수는 보류하고, 반등 시 ${money(PL.hi, cur)} 부근을 비중 축소 구간으로 봅니다.`
-    : `${money(PL.hi, cur)} 돌파 시 추세 전환 매수, ${money(PL.lo, cur)} 부근에서는 분할 매수를 고려할 수 있습니다.`);
-  $('rSum').innerHTML = `<b>${esc(D.name)}</b>은(는) ` + s.join(' ');
+  // 요약은 두 줄: 결론, 할 일. 지표별 근거는 아래 긍정/부정 요인에 있다.
+  const s = [`지표 ${res.length}개 중 매수 ${n(1)}개, 중립 ${n(0)}개, 매도 ${n(-1)}개로 <b class="${['down', 'flat', 'up'][v + 1]}">${SIG[v]}</b> 의견입니다.`,
+    v === 1 ? `지금 사면 목표가 <b>${money(PL.rows[1][1], cur)}</b>, 손절가 <b>${money(PL.rows[2][1], cur)}</b>입니다.`
+    : v === -1 ? `새로 사기보다 반등할 때 <b>${money(PL.hi, cur)}</b> 근처에서 줄이는 쪽입니다.`
+    : `<b>${money(PL.hi, cur)}</b>을 넘으면 매수, <b>${money(PL.lo, cur)}</b> 근처면 나눠 사기를 고려합니다.`];
+  $('rSum').innerHTML = s.join('<br>');
   $('rBadge').className = 'badge b' + v; $('rBadge').textContent = SIG[v];
   const li = arr => arr.length ? arr.map(r => `<li>${r.reason}</li>`).join('') : '<li style="color:var(--dim)">해당 없음</li>';
   $('rPos').innerHTML = li(res.filter(r => r.signal > 0)); $('rNeg').innerHTML = li(res.filter(r => r.signal < 0));
   const R = riskStats(D.candles);
-  $('rRisk').innerHTML = [['ATR(14)', `${money(PL.A, cur)} (${(PL.A / PL.p * 100).toFixed(1)}%)`], ['연환산 변동성 (60일)', R.vol.toFixed(1) + '%'],
+  $('rRisk').innerHTML = [['하루 평균 변동폭', `${money(PL.A, cur)} (${(PL.A / PL.p * 100).toFixed(1)}%)`], ['연 변동성', R.vol.toFixed(1) + '%'],
     ['52주 고점 대비', `<span class="${dir(R.dd)}">${pct(R.dd)}</span>`], ['1개월 수익률', `<span class="${dir(R.m1)}">${pct(R.m1)}</span>`]]
     .map(([k, x]) => `<div><small>${k}</small>${x}</div>`).join('');
 }
@@ -783,7 +765,7 @@ const box = $('results'), q = $('q');
 function openList(open) { box.hidden = !open; q.setAttribute('aria-expanded', open); }
 function drawResults() {
   box.innerHTML = results.length
-    ? results.map((r, i) => `<li role="option" id="opt${i}" aria-selected="${i === sel}" data-i="${i}"><span>${esc(r.name)}</span><span class="ex">${esc(r.exchange)}</span><span class="sym">${esc(r.symbol)}${r.sector ? ' · ' + esc(r.sector) : ''}</span></li>`).join('')
+    ? results.map((r, i) => `<li role="option" id="opt${i}" aria-selected="${i === sel}" data-i="${i}"><span>${esc(r.name)}</span><span class="ex">${esc(r.exchange)}</span><span class="sym">${esc(r.symbol)}${r.sector ? ', ' + esc(r.sector) : ''}</span></li>`).join('')
     : '<li class="empty">검색 결과가 없습니다</li>';
   q.setAttribute('aria-activedescendant', sel >= 0 ? 'opt' + sel : '');
   box.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
@@ -809,13 +791,21 @@ box.addEventListener('mousedown', e => { const li = e.target.closest('[data-i]')
 q.addEventListener('blur', () => setTimeout(() => openList(false), 100));
 q.addEventListener('focus', () => { if (q.value.trim() && results.length) drawResults(); });
 document.addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); q.focus(); } });
-document.querySelector('.toolbar').addEventListener('click', e => { if (e.target.dataset.m != null) setRange(+e.target.dataset.m); });
+$('ranges').addEventListener('click', e => { if (e.target.dataset.m != null) setRange(+e.target.dataset.m); });
+// 차트에 그릴 선 켜고 끄기 (처음엔 이동평균선만: 선이 많으면 읽기 어렵다)
+$('layers').addEventListener('click', e => {
+  const l = e.target.dataset.l; if (!l) return;
+  layers.has(l) ? layers.delete(l) : layers.add(l); e.target.setAttribute('aria-pressed', layers.has(l));
+  document.querySelectorAll('.pane.sub').forEach(p => p.classList.toggle('off', !layers.has('sub')));
+  cMain.applyOptions({ timeScale: { visible: !layers.has('sub') } });
+  if (D) drawChart();
+});
 
 // ---------- AI 비서 (서버 /api/ai → Google Gemini) ----------
 let AI = { ai: false }, chat = [], busy = false;
 fetch('/api/config').then(r => r.json()).then(j => { AI = j; updateAiSub(); }).catch(() => {});
 function updateAiSub() {
-  $('aiSub').textContent = (AI.ai ? `Google ${AI.model}` : '비활성') + ' · ' + (view === 'ana' && D ? `${D.name} 분석 중` : '오늘의 추천 브리핑');
+  $('aiSub').textContent = (AI.ai ? `Google ${AI.model}` : '비활성') + ', ' + (view === 'ana' && D ? `${D.name} 분석 중` : '오늘의 추천 브리핑');
   $('aiSetup').hidden = AI.ai;
   const sg = view === 'ana' && D ? ['지금 매수해도 될까?', '손절가는 어디로 잡을까?', '이 종목의 리스크는?', '지표들이 엇갈리는 이유는?']
     : ['오늘 가장 주목할 종목은?', '국내 종목만 추천해줘', '매도 신호가 많은 이유는?'];
@@ -829,7 +819,7 @@ $('sugg').addEventListener('click', e => { if (e.target.tagName === 'BUTTON') as
 $('compose').addEventListener('submit', e => { e.preventDefault(); ask($('aiInput').value); });
 $('aiInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask($('aiInput').value); } });
 $('aiOpinion').addEventListener('click', () => { openDrawer(true); ask(`${D?.name ?? '이 종목'}에 대한 기술적 분석 종합 의견과 매매 전략을 정리해줘`); });
-$('briefBtn').addEventListener('click', () => { openDrawer(true); ask('오늘 스크리닝 결과를 브리핑해줘. 매수·매도 관점에서 주목할 종목과 이유를 알려줘'); });
+$('briefBtn').addEventListener('click', () => { openDrawer(true); ask('오늘 스크리닝 결과를 브리핑해줘. 매수, 매도 관점에서 주목할 종목과 이유를 알려줘'); });
 
 function md(t) { // 최소 마크다운: 소제목, 굵게, 글머리표, 줄바꿈
   return esc(t).replace(/^#{1,4} (.*)$/gm, '<h4>$1</h4>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
@@ -848,10 +838,19 @@ async function ask(text) {
   const wait = addMsg('assistant', '<span class="typing"></span>');
   try {
     const res = await fetch('/api/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ context: buildContext(), messages: chat.slice(-12) }) });
-    const j = await res.json();
-    if (!res.ok) throw new Error(j.error || `HTTP ${res.status}`);
-    chat.push({ role: 'assistant', text: j.text });
-    wait.innerHTML = md(j.text) + `<span class="meta">${esc(j.model)} · 규칙 기반 지표 데이터를 근거로 생성</span>`;
+    if (!res.ok) { const j = await res.json().catch(() => ({})); throw new Error(j.error || `HTTP ${res.status}`); }
+    // 서버가 답변을 조각조각 보내므로 받는 즉시 화면에 그린다
+    const reader = res.body.getReader(), dec = new TextDecoder(), box = $('msgs');
+    let txt = '';
+    for (;;) {
+      const { done, value } = await reader.read(); if (done) break;
+      txt += dec.decode(value, { stream: true });
+      const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+      wait.innerHTML = md(txt); if (stick) box.scrollTop = box.scrollHeight;
+    }
+    if (!txt.trim()) throw new Error('빈 응답');
+    chat.push({ role: 'assistant', text: txt });
+    wait.innerHTML = md(txt) + `<span class="meta">${esc(AI.model)}, 화면의 지표 데이터를 근거로 생성</span>`;
   } catch (e) {
     chat.pop(); wait.classList.add('err'); wait.textContent = 'AI 응답 실패: ' + e.message;
   }
