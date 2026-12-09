@@ -9,13 +9,7 @@
 
 ## 1. 시스템 구성
 
-```
-브라우저 (index.html)            서버 (server.js)              외부 데이터
-──────────────────────          ─────────────────            ──────────────────
-지표 계산, 점수 산출     ──▶     요청 검증, 캐시      ──▶      Yahoo Finance (시세)
-차트, 리포트 표시        ◀──     API 키 보관          ◀──      한국거래소 KIND (종목 목록)
-                                                               Google Gemini (AI 비서)
-```
+![시스템 구성도](docs/architecture.png)
 
 브라우저는 보안 정책(CORS) 때문에 외부 사이트의 데이터를 직접 가져올 수 없습니다.
 그래서 Node.js 서버가 중간에서 데이터를 받아 브라우저에 넘겨줍니다. 지표 계산과 추천은 모두 브라우저에서 합니다.
@@ -127,56 +121,9 @@ AI가 없는 정보를 지어내지 않도록 "주어진 데이터만 근거로 
 이 서비스는 별도 데이터베이스를 쓰지 않습니다. 시세와 종목 목록은 외부 API에서 받아 서버 메모리에 잠깐 보관하고, 관심종목은 브라우저에 저장합니다.
 아래는 서비스에서 다루는 데이터의 관계입니다.
 
-```mermaid
-erDiagram
-    STOCK ||--o{ CANDLE : "일봉 시세"
-    STOCK ||--o{ SIGNAL : "기법별 신호"
-    STOCK ||--o| RECOMMENDATION : "종합 의견"
-    STOCK ||--o{ WATCHLIST : "관심종목"
-    STOCK ||--o{ CHAT_MESSAGE : "AI 대화"
+![ERD](docs/erd.png)
 
-    STOCK {
-        string symbol PK "005930.KS"
-        string code "005930"
-        string name "삼성전자"
-        string exchange "KOSPI"
-        string sector "업종"
-    }
-    CANDLE {
-        string symbol FK
-        date time PK
-        number open
-        number high
-        number low
-        number close
-        number volume
-    }
-    SIGNAL {
-        string symbol FK
-        string method PK "ma, rsi, macd, bb, stoch"
-        string value "지표 값"
-        int signal "1 매수, 0 중립, -1 매도"
-        string reason "판단 근거"
-    }
-    RECOMMENDATION {
-        string symbol FK
-        float score "-1 ~ +1"
-        int verdict "1, 0, -1"
-        number target "목표가"
-        number stop "손절가"
-        float reward_risk "손익비"
-    }
-    WATCHLIST {
-        string symbol FK
-        string name
-    }
-    CHAT_MESSAGE {
-        int seq PK
-        string symbol FK
-        string role "user, assistant"
-        string text
-    }
-```
+원본 다이어그램은 [docs/diagrams.drawio](docs/diagrams.drawio)이며 [draw.io](https://app.diagrams.net)에서 열어 수정할 수 있습니다.
 
 | 데이터 | 출처 | 저장 위치 |
 |---|---|---|
