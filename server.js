@@ -189,9 +189,9 @@ async function askCloudflare(system, msgs, onText) {
   await readSSE(res, d => {
     if (d === '[DONE]') return;
     let j; try { j = JSON.parse(d); } catch { return; }
-    // 모델에 따라 { response } 또는 OpenAI 형식 { choices[0].delta.content } 로 온다
+    // 모델에 따라 { response } 또는 OpenAI 형식 { choices[0].delta.content } 로 온다. 숫자만 든 조각(예: 52)은 JSON 숫자로 오므로 문자열로 바꾼다
     const t = j.response ?? j.choices?.[0]?.delta?.content;
-    if (t) { got = true; onText(t); }
+    if (t != null && t !== '') { got = true; onText(String(t)); }
   });
   if (!got) throw httpError(502, 'AI 응답이 비어 있습니다');
 }
