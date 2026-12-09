@@ -263,6 +263,11 @@ code { background: var(--color-paper-2); padding: var(--space-3xs) var(--space-2
 .dh button { height: 32px; background: none; border: 0; border-radius: var(--radius-input); color: var(--color-muted); padding: 0 var(--space-xs); }
 .dh button:hover { color: var(--color-ink); background: var(--color-paper-2); }
 .dh .x { font-size: var(--text-xl); line-height: 1; }
+/* 넓은 화면에서 채팅창이 열려 있으면 본문을 그만큼 비켜서 가리지 않는다 */
+@media (min-width: 1280px) { body.ai-open .reco, body.ai-open .app { margin-right: 420px; } }
+/* 채팅창 때문에 차트가 좁아지지 않게, 화면이 넉넉하지 않으면 관심종목 목록을 접는다 */
+@media (min-width: 1280px) and (max-width: 1699px) { body.ai-open .app { grid-template-columns: minmax(0, 1fr) 300px; } body.ai-open .side { display: none; } }
+.msgs:empty::before { content: '오늘 추천이나 보고 있는 종목에 대해 물어보세요. 화면의 지표 데이터를 근거로 답합니다.'; color: var(--color-muted); line-height: 1.65; }
 .msgs { flex: 1; overflow-y: auto; padding: var(--space-md); display: flex; flex-direction: column; gap: var(--space-sm); }
 .msg { max-width: 92%; padding: var(--space-sm) var(--space-sm); border-radius: var(--radius-card); line-height: 1.65; }
 .msg.user { align-self: flex-end; background: var(--color-board); color: var(--color-board-type); }
@@ -890,9 +895,15 @@ function updateAiSub() {
     : ['오늘 가장 주목할 종목은?', '국내 종목만 추천해줘', '매도 신호가 많은 이유는?'];
   $('sugg').innerHTML = sg.map(s => `<button type="button">${s}</button>`).join('');
 }
-function openDrawer(open) { $('drawer').hidden = !open; $('fab').hidden = open; $('fab').setAttribute('aria-expanded', open); if (open) $('aiInput').focus(); }
-$('fab').addEventListener('click', () => openDrawer(true));
-$('aiClose').addEventListener('click', () => openDrawer(false));
+function openDrawer(open, focus = true) {
+  $('drawer').hidden = !open; $('fab').hidden = open; $('fab').setAttribute('aria-expanded', open);
+  document.body.classList.toggle('ai-open', open);
+  if (open && focus) $('aiInput').focus();
+}
+$('fab').addEventListener('click', () => { localStorage.removeItem('aiClosed'); openDrawer(true); });
+$('aiClose').addEventListener('click', () => { localStorage.setItem('aiClosed', '1'); openDrawer(false); });
+// 넓은 화면에서는 처음부터 채팅창을 열어 둔다 (직접 닫은 적이 있으면 닫힌 채로)
+if (matchMedia('(min-width: 1280px)').matches && !localStorage.getItem('aiClosed')) openDrawer(true, false);
 $('aiClear').addEventListener('click', () => { chat = []; $('msgs').innerHTML = ''; });
 $('sugg').addEventListener('click', e => { if (e.target.tagName === 'BUTTON') ask(e.target.textContent); });
 $('compose').addEventListener('submit', e => { e.preventDefault(); ask($('aiInput').value); });
